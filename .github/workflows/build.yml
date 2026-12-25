@@ -1,0 +1,40 @@
+name: Build SnowDLC
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
+
+      - name: Find project
+        run: |
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -o -q "$z"; fi
+          done
+          FILE=$(find . -name settings.gradle | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "::error::Нет settings.gradle. Загрузи в репозиторий архив SnowDLC-1.21.11.zip"
+            ls -R
+            exit 1
+          fi
+          echo "DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
+
+      - run: gradle -p "$DIR" build --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnowDLC
+          path: ${{ env.DIR }}/build/libs/*.jar
